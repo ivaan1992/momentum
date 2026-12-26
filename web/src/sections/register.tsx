@@ -1,0 +1,82 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { getMessage, send, type User } from "../api";
+import Field from "../components/field";
+
+function Register({ onLogin }: { onLogin: (user: User) => void }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
+  async function register() {
+    try {
+      const response = await send("/register", "POST", {
+        name,
+        email,
+        password,
+      });
+      onLogin(await response.json());
+    } catch (error) {
+      setError(getMessage(error));
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-md p-6">
+      <p className="mt-10 text-4xl font-bold">Momentum</p>
+      <h1 className="mt-10 mb-5 text-3xl font-bold">Crea tu cuenta</h1>
+
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          register();
+        }}
+      >
+        <Field
+          label="Nombre"
+          type="text"
+          autoComplete="name"
+          value={name}
+          onChange={setName}
+        />
+        <Field
+          label="Correo"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={setEmail}
+        />
+        <Field
+          label="Contraseña (8 caracteres o más)"
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={setPassword}
+        />
+        {error && (
+          <p role="alert" className="text-error">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          className="h-14 cursor-pointer rounded-xl bg-acento text-lg font-bold text-sobre-acento"
+        >
+          Crear cuenta
+        </button>
+      </form>
+
+      <p className="mt-8 text-center text-suave">
+        ¿Ya tienes cuenta?{" "}
+        <Link to="/login" className="font-bold text-acento">
+          Inicia sesión
+        </Link>
+      </p>
+    </main>
+  );
+}
+
+export default Register;
