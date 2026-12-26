@@ -1,63 +1,45 @@
-import { useState, useEffect } from "react";
-import { send } from "../api";
-
-type Task = {
-  id: number;
-  title: string;
-  category: "work" | "learning" | "health" | "home";
-  date: string;
-  done: boolean;
-};
-
-const categoryNames = {
-  work: "Trabajo",
-  learning: "Aprendizaje",
-  health: "Salud",
-  home: "Hogar",
-};
+import { useEffect, useState } from "react";
+import { getMessage, send } from "../api";
+import TaskForm from "../components/task_form";
+import {
+  categoryNames,
+  formatWhen,
+  sortTasks,
+  toKey,
+  type Task,
+  type TaskData,
+} from "../tasks";
 
 function Home() {
+  const [today] = useState(() => toKey(new Date()));
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [error, setError] = useState("");
-
-  // Tarea nueva
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<Task["category"]>("work");
-
-  // Tarea que se está editando
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editCategory, setEditCategory] = useState<Task["category"]>("work");
+  const [error, setError] = useState("");
 
   useEffect(() => {
     async function loadTasks() {
       try {
-        const response = await fetch("/api/tasks");
-        if (!response.ok) throw new Error();
+        const response = await send("/tasks");
         setTasks(await response.json());
-      } catch {
-        setError("No se pudieron cargar las tareas.");
+      } catch (error) {
+        setError(getMessage(error));
       }
     }
 
     loadTasks();
   }, []);
 
-  async function addTask() {
-    if (title.trim() === "") return;
-
+  // Regresa true si se guardó, para que el formulario sepa si limpiarse
+  async function addTask(data: TaskData) {
     try {
-      const response = await send("/tasks", "POST", {
-        title: title.trim(),
-        category,
-        date: new Date().toLocaleDateString("en-CA"),
-      });
+      const response = await send("/tasks", "POST", data);
       const newTask: Task = await response.json();
-      setTasks((current) => [...current, newTask]);
-      setTitle("");
+      setTasks((current) => sortTasks([...current, newTask]));
       setError("");
-    } catch {
-      setError("No se pudo agregar la tarea.");
+      return true;
+    } catch (error) {
+      setError(getMessage(error));
+      return false;
     }
   }
 
@@ -67,34 +49,20 @@ function Home() {
       const response = await send(`/tasks/${id}`, "PATCH", changes);
       const updated: Task = await response.json();
       setTasks((current) =>
-        current.map((task) => (task.id === id ? updated : task)),
+        sortTasks(current.map((task) => (task.id === id ? updated : task))),
       );
       setError("");
       return true;
-    } catch {
-      setError("No se pudo guardar el cambio.");
+    } catch (error) {
+      setError(getMessage(error));
       return false;
     }
   }
 
-  function toggleTask(task: Task) {
-    saveChanges(task.id, { done: !task.done });
-  }
-
-  function startEdit(task: Task) {
-    setEditingId(task.id);
-    setEditTitle(task.title);
-    setEditCategory(task.category);
-  }
-
-  async function updateTask(id: number) {
-    if (editTitle.trim() === "") return;
-
-    const saved = await saveChanges(id, {
-      title: editTitle.trim(),
-      category: editCategory,
-    });
+  async function updateTask(id: number, data: TaskData) {
+    const saved = await saveChanges(id, data);
     if (saved) setEditingId(null);
+    return saved;
   }
 
   async function deleteTask(id: number) {
@@ -102,101 +70,55 @@ function Home() {
       await send(`/tasks/${id}`, "DELETE");
       setTasks((current) => current.filter((task) => task.id !== id));
       setError("");
-    } catch {
-      setError("No se pudo borrar la tarea.");
+    } catch (error) {
+      setError(getMessage(error));
     }
   }
 
   return (
     <div className="p-6">
-      <form
-        className="flex items-center gap-3 border-b border-linea focus-within:border-acento"
-        onSubmit={(e) => {
-          e.preventDefault();
-          addTask();
-        }}
-      >
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Agregar tarea"
-          aria-label="Agregar tarea"
-          className="min-w-0 flex-1 py-4 text-lg outline-none"
-        />
-        <CategorySelect value={category} onChange={setCategory} />
-        <button
-          type="submit"
-          className="cursor-pointer px-3 py-2 font-bold text-acento"
-        >
-          Agregar
-        </button>
-      </form>
+      <TaskForm date={today} onSave={addTask} />
 
-      {error && <p className="py-4">{error}</p>}
+      {error && (
+        <p role="alert" className="pt-4 text-error">
+          {error}
+        </p>
+      )}
 
-      <ul>
+      <ul className="mt-6 border-t border-linea">
         {tasks.map((task) => (
           <li
             key={task.id}
             className="flex items-center border-b border-linea py-4"
           >
             {editingId === task.id ? (
-              <form
-                className="flex flex-1 items-center gap-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  updateTask(task.id);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setEditingId(null);
-                }}
-              >
-                <input
-                  autoFocus
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  aria-label="Editar tarea"
-                  className="min-w-0 flex-1 border-b border-acento text-lg outline-none"
-                />
-                <CategorySelect
-                  value={editCategory}
-                  onChange={setEditCategory}
-                />
-                <button
-                  type="submit"
-                  className="cursor-pointer px-3 py-2 font-bold text-acento"
-                >
-                  Guardar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingId(null)}
-                  className="cursor-pointer px-3 py-2 text-suave"
-                >
-                  Cancelar
-                </button>
-              </form>
+              <TaskForm
+                date={task.date}
+                task={task}
+                onSave={(data) => updateTask(task.id, data)}
+                onCancel={() => setEditingId(null)}
+              />
             ) : (
               <>
                 <button
                   type="button"
-                  onClick={() => toggleTask(task)}
+                  onClick={() => saveChanges(task.id, { done: !task.done })}
                   className="min-w-0 flex-1 cursor-pointer text-left"
                 >
                   <span
-                    className={`block text-lg font-medium ${
+                    className={`block text-lg font-medium wrap-anywhere ${
                       task.done ? "text-suave line-through" : ""
                     }`}
                   >
                     {task.title}
                   </span>
                   <span className="block text-sm text-suave">
-                    {categoryNames[task.category]}
+                    {formatWhen(task)} · {categoryNames[task.category]}
                   </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => startEdit(task)}
+                  onClick={() => setEditingId(task.id)}
                   aria-label={`Editar ${task.title}`}
                   className="cursor-pointer px-3 py-2 text-suave"
                 >
@@ -206,7 +128,7 @@ function Home() {
                   type="button"
                   onClick={() => deleteTask(task.id)}
                   aria-label={`Borrar ${task.title}`}
-                  className="cursor-pointer px-3 py-2 text-suave"
+                  className="cursor-pointer py-2 pl-3 text-suave"
                 >
                   Borrar
                 </button>
@@ -216,28 +138,6 @@ function Home() {
         ))}
       </ul>
     </div>
-  );
-}
-
-type CategorySelectProps = {
-  value: Task["category"];
-  onChange: (category: Task["category"]) => void;
-};
-
-function CategorySelect({ value, onChange }: CategorySelectProps) {
-  return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value as Task["category"])}
-      aria-label="Categoría"
-      className="py-2 text-suave"
-    >
-      {Object.entries(categoryNames).map(([key, name]) => (
-        <option key={key} value={key}>
-          {name}
-        </option>
-      ))}
-    </select>
   );
 }
 

@@ -13,6 +13,7 @@
   --aprendizaje: #6B45E0;
   --salud: #B3205F;
   --hogar: #1F9C80;
+  --personal: #2A78D0;
 }
 
 [data-tema="oscuro"] {
@@ -28,6 +29,7 @@
   --aprendizaje: #8E6BF2;
   --salud: #E8709F;
   --hogar: #14805C;
+  --personal: #4C9BE8;
 }
 
 @theme inline {
@@ -43,6 +45,7 @@
   --color-aprendizaje: var(--aprendizaje);
   --color-salud: var(--salud);
   --color-hogar: var(--hogar);
+  --color-personal: var(--personal);
 }
 
 body {

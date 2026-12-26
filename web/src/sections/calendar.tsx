@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { getMessage, send, type User } from "../api";
 import GoogleLogin from "../components/google_login";
-import { categoryColors, categoryNames, type Task } from "../tasks";
+import TaskForm from "../components/task_form";
+import {
+  categoryColors,
+  categoryNames,
+  sortTasks,
+  toKey,
+  type Task,
+  type TaskData,
+} from "../tasks";
 
 type CalendarEvent = {
   id: string;
@@ -12,11 +20,6 @@ type CalendarEvent = {
 };
 
 const weekdays = ["do", "lu", "ma", "mi", "ju", "vi", "sá"];
-
-// 2026-12-26
-function toKey(date: Date) {
-  return date.toLocaleDateString("en-CA");
-}
 
 // Los días que se ven en la cuadrícula, con los que sobran de otros meses
 function getDays(year: number, month: number) {
@@ -42,6 +45,7 @@ function Calendar({ user }: { user: User }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [connected, setConnected] = useState(user.hasCalendar);
+  const [adding, setAdding] = useState(false);
   const [tasksError, setTasksError] = useState("");
   const [eventsError, setEventsError] = useState("");
 
@@ -92,6 +96,20 @@ function Calendar({ user }: { user: User }) {
       ignore = true;
     };
   }, [month]);
+
+  async function addTask(data: TaskData) {
+    try {
+      const response = await send("/tasks", "POST", data);
+      const newTask: Task = await response.json();
+      setTasks((current) => sortTasks([...current, newTask]));
+      setTasksError("");
+      setAdding(false);
+      return true;
+    } catch (error) {
+      setTasksError(getMessage(error));
+      return false;
+    }
+  }
 
   function changeMonth(amount: number) {
     const first = new Date(month.year, month.index + amount, 1);
@@ -236,6 +254,7 @@ function Calendar({ user }: { user: User }) {
                 {task.title}
               </p>
               <p className="text-sm text-suave">
+                {task.time && `${task.time} · `}
                 {categoryNames[task.category]}
               </p>
             </div>
@@ -245,6 +264,25 @@ function Calendar({ user }: { user: User }) {
       {dayTasks.length + dayEvents.length === 0 && (
         <p className="py-4 text-suave">Nada para este día.</p>
       )}
+
+      <div className="mt-4">
+        {adding ? (
+          <TaskForm
+            key={selected}
+            date={selected}
+            onSave={addTask}
+            onCancel={() => setAdding(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="h-12 cursor-pointer font-bold text-acento"
+          >
+            Agregar tarea a este día
+          </button>
+        )}
+      </div>
 
       {!connected && (
         <div className="mt-6">
