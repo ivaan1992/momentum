@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { getMessage, send, type User } from "../api";
 import Field from "../components/field";
+import GoogleLogin from "../components/google_login";
 
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [email, setEmail] = useState("");
@@ -56,6 +57,9 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
           Entrar
         </button>
       </form>
+
+      <p className="my-4 text-center text-suave">o</p>
+      <GoogleLogin text="Continuar con Google" />
 
       <p className="mt-8 text-center text-suave">
         ¿No tienes cuenta?{" "}
