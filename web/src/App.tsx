@@ -36,11 +36,17 @@ function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Home />} />
-            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/calendar" element={<Calendar user={user} />} />
             <Route path="/statistics" element={<Statistics />} />
             <Route
               path="/profile"
-              element={<Profile user={user} onLogout={() => setUser(null)} />}
+              element={
+                <Profile
+                  user={user}
+                  onUserChange={setUser}
+                  onLogout={() => setUser(null)}
+                />
+              }
             />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

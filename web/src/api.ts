@@ -3,6 +3,7 @@ export type User = {
   name: string;
   email: string;
   hasGoogle: boolean;
+  hasCalendar: boolean;
 };
 
 // Manda una petición a la API de Go

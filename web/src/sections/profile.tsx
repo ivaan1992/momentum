@@ -4,16 +4,26 @@ import GoogleLogin from "../components/google_login";
 
 type ProfileProps = {
   user: User;
+  onUserChange: (user: User) => void;
   onLogout: () => void;
 };
 
-function Profile({ user, onLogout }: ProfileProps) {
+function Profile({ user, onUserChange, onLogout }: ProfileProps) {
   const [error, setError] = useState("");
 
   async function logout() {
     try {
       await send("/logout", "POST");
       onLogout();
+    } catch (error) {
+      setError(getMessage(error));
+    }
+  }
+
+  async function disconnectCalendar() {
+    try {
+      await send("/calendar", "DELETE");
+      onUserChange({ ...user, hasCalendar: false });
     } catch (error) {
       setError(getMessage(error));
     }
@@ -27,6 +37,18 @@ function Profile({ user, onLogout }: ProfileProps) {
         <p>Google conectado</p>
       ) : (
         <GoogleLogin text="Conectar con Google" />
+      )}
+      {user.hasCalendar && (
+        <p className="mt-3">
+          Google Calendar conectado.{" "}
+          <button
+            type="button"
+            onClick={disconnectCalendar}
+            className="cursor-pointer py-2 font-bold text-acento"
+          >
+            Desconectar
+          </button>
+        </p>
       )}
       <button
         type="button"
