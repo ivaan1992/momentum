@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { getMessage, send, type User } from "../api";
 import Field from "../components/field";
 import GoogleLogin from "../components/google-login";
 import Landscape from "../components/landscape";
 
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
+  // El aviso que manda la pantalla de contraseña nueva
+  const message: string | undefined = useLocation().state?.message;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -32,6 +34,11 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
 
       <div className="px-6 pt-2 pb-6">
         <h1 className="mb-4 text-3xl font-bold">Inicia sesión</h1>
+        {message && (
+          <p role="status" className="mb-4 text-lg">
+            {message}
+          </p>
+        )}
 
         <form
           noValidate
@@ -55,6 +62,12 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
             value={password}
             onChange={setPassword}
           />
+          <Link
+            to="/forgot"
+            className="-my-1 self-start py-1 font-medium text-acento"
+          >
+            ¿Olvidaste tu contraseña?
+          </Link>
           {error && (
             <p role="alert" className="text-error">
               {error}

@@ -9,6 +9,8 @@ import Statistics from "./sections/statistics";
 import Profile from "./sections/profile";
 import Login from "./sections/login";
 import Register from "./sections/register";
+import Forgot from "./sections/forgot";
+import Reset from "./sections/reset";
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -50,12 +52,21 @@ function App() {
               }
             />
           </Route>
+          <Route
+            path="/reset"
+            element={<Reset onReset={() => setUser(null)} />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       ) : (
         <Routes>
           <Route path="/login" element={<Login onLogin={setUser} />} />
           <Route path="/register" element={<Register onLogin={setUser} />} />
+          <Route path="/forgot" element={<Forgot />} />
+          <Route
+            path="/reset"
+            element={<Reset onReset={() => setUser(null)} />}
+          />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       )}
