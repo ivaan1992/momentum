@@ -102,7 +102,12 @@ function Home() {
               <>
                 <button
                   type="button"
-                  onClick={() => saveChanges(task.id, { done: !task.done })}
+                  onClick={() =>
+                    saveChanges(task.id, {
+                      done: !task.done,
+                      doneOn: toKey(new Date()),
+                    })
+                  }
                   className="min-w-0 flex-1 cursor-pointer text-left"
                 >
                   <span

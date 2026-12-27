@@ -6,6 +6,7 @@ export type Task = {
   time: string;
   timeZone: string;
   done: boolean;
+  doneOn: string;
 };
 
 // Lo que se llena en el formulario
@@ -33,6 +34,10 @@ export const categoryColors = {
 // 2026-12-26
 export function toKey(date: Date) {
   return date.toLocaleDateString("en-CA");
+}
+
+export function addDays(date: Date, days: number) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 // Por día y luego por hora. Las que no tienen hora van primero.
