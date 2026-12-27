@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { send, type User } from "./api";
+import "./theme";
 import Layout from "./components/layout";
 import Home from "./sections/home";
 import Calendar from "./sections/calendar";
@@ -35,7 +36,7 @@ function App() {
       {user ? (
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<Home user={user} />} />
             <Route path="/calendar" element={<Calendar user={user} />} />
             <Route path="/statistics" element={<Statistics />} />
             <Route

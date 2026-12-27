@@ -1,15 +1,11 @@
 import { useEffect, useState } from "react";
 import { getMessage, send, type User } from "../api";
-import GoogleLogin from "../components/google_login";
-import TaskForm from "../components/task_form";
-import {
-  categoryColors,
-  categoryNames,
-  sortTasks,
-  toKey,
-  type Task,
-  type TaskData,
-} from "../tasks";
+import AddTask from "../components/add-task";
+import GoogleLogin from "../components/google-login";
+import TaskItem from "../components/task-item";
+import { categoryColors, toKey } from "../tasks";
+import { useTasks } from "../use-tasks";
+import { getWeekStart, type WeekStart } from "../week";
 
 type CalendarEvent = {
   id: string;
@@ -22,8 +18,8 @@ type CalendarEvent = {
 const weekdays = ["do", "lu", "ma", "mi", "ju", "vi", "sá"];
 
 // Los días que se ven en la cuadrícula, con los que sobran de otros meses
-function getDays(year: number, month: number) {
-  const blanks = new Date(year, month, 1).getDay();
+function getDays(year: number, month: number, weekStart: WeekStart) {
+  const blanks = (new Date(year, month, 1).getDay() - weekStart + 7) % 7;
   const total = new Date(year, month + 1, 0).getDate();
   const cells = Math.ceil((blanks + total) / 7) * 7;
 
@@ -34,6 +30,7 @@ function getDays(year: number, month: number) {
 }
 
 function Calendar({ user }: { user: User }) {
+  const [weekStart] = useState(getWeekStart);
   const [now] = useState(() => new Date());
   const today = toKey(now);
 
@@ -42,32 +39,17 @@ function Calendar({ user }: { user: User }) {
     index: now.getMonth(),
   });
   const [selected, setSelected] = useState(today);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const { tasks, error, addTask, saveTask, deleteTask } = useTasks();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [connected, setConnected] = useState(user.hasCalendar);
-  const [adding, setAdding] = useState(false);
-  const [tasksError, setTasksError] = useState("");
   const [eventsError, setEventsError] = useState("");
-
-  useEffect(() => {
-    async function loadTasks() {
-      try {
-        const response = await send("/tasks");
-        setTasks(await response.json());
-      } catch (error) {
-        setTasksError(getMessage(error));
-      }
-    }
-
-    loadTasks();
-  }, []);
 
   useEffect(() => {
     // Si cambias de mes antes de que llegue la respuesta, se ignora
     let ignore = false;
 
     async function loadEvents() {
-      const days = getDays(month.year, month.index);
+      const days = getDays(month.year, month.index, weekStart);
       const last = days[days.length - 1];
       const params = new URLSearchParams({
         from: days[0].toISOString(),
@@ -95,21 +77,7 @@ function Calendar({ user }: { user: User }) {
     return () => {
       ignore = true;
     };
-  }, [month]);
-
-  async function addTask(data: TaskData) {
-    try {
-      const response = await send("/tasks", "POST", data);
-      const newTask: Task = await response.json();
-      setTasks((current) => sortTasks([...current, newTask]));
-      setTasksError("");
-      setAdding(false);
-      return true;
-    } catch (error) {
-      setTasksError(getMessage(error));
-      return false;
-    }
-  }
+  }, [month, weekStart]);
 
   function changeMonth(amount: number) {
     const first = new Date(month.year, month.index + amount, 1);
@@ -141,6 +109,7 @@ function Calendar({ user }: { user: User }) {
         });
   const dayTasks = getTasks(selected);
   const dayEvents = getEvents(selected);
+  const doneCount = dayTasks.filter((task) => task.done).length;
 
   return (
     <div className="p-6">
@@ -168,13 +137,15 @@ function Calendar({ user }: { user: User }) {
       </header>
 
       <div className="mt-3 grid grid-cols-7 text-center">
-        {weekdays.map((day) => (
-          <span key={day} className="text-sm text-suave">
-            {day}
-          </span>
-        ))}
+        {[...weekdays.slice(weekStart), ...weekdays.slice(0, weekStart)].map(
+          (day) => (
+            <span key={day} className="text-sm text-suave">
+              {day}
+            </span>
+          ),
+        )}
 
-        {getDays(month.year, month.index).map((date) => {
+        {getDays(month.year, month.index, weekStart).map((date) => {
           const day = toKey(date);
           const isSelected = day === selected;
           const categories = [
@@ -215,21 +186,32 @@ function Calendar({ user }: { user: User }) {
         })}
       </div>
 
-      <h2 className="mt-4 border-t border-linea pt-4 text-2xl font-bold first-letter:uppercase">
-        {selectedName}
-      </h2>
-      {tasksError && <p className="py-2 text-error">{tasksError}</p>}
+      <div className="mt-4 flex items-baseline justify-between border-t border-linea pt-4">
+        <h2 className="text-2xl font-bold first-letter:uppercase">
+          {selectedName}
+        </h2>
+        {dayTasks.length > 0 && (
+          <span className="text-suave">
+            {doneCount} de {dayTasks.length} hechas
+          </span>
+        )}
+      </div>
+      {error && <p className="py-2 text-error">{error}</p>}
       {eventsError && <p className="py-2 text-error">{eventsError}</p>}
+
+      <AddTask key={selected} date={selected} onAdd={addTask} />
 
       <ul>
         {dayEvents.map((event) => (
           <li
             key={event.id}
-            className="flex items-center gap-3 border-b border-linea py-3"
+            className="flex items-center min-h-16 gap-3.5 border-b border-linea py-2"
           >
-            <span className="h-3 w-5 shrink-0 rounded-full bg-suave" />
+            <span className="mx-0.5 h-3 w-5.5 shrink-0 rounded-full bg-suave" />
             <div className="min-w-0">
-              <p className="text-lg font-medium wrap-anywhere">{event.title}</p>
+              <p className="text-lg leading-tight font-medium wrap-anywhere">
+                {event.title}
+              </p>
               <p className="text-sm text-suave">
                 {event.time && event.startDate === selected
                   ? event.time
@@ -240,50 +222,14 @@ function Calendar({ user }: { user: User }) {
           </li>
         ))}
         {dayTasks.map((task) => (
-          <li
+          <TaskItem
             key={task.id}
-            className="flex items-center gap-3 border-b border-linea py-3"
-          >
-            <span
-              className={`mx-1 size-3 shrink-0 rounded-full ${categoryColors[task.category]}`}
-            />
-            <div className="min-w-0">
-              <p
-                className={`text-lg font-medium wrap-anywhere ${task.done ? "text-suave line-through" : ""}`}
-              >
-                {task.title}
-              </p>
-              <p className="text-sm text-suave">
-                {task.time && `${task.time} · `}
-                {categoryNames[task.category]}
-              </p>
-            </div>
-          </li>
+            task={task}
+            onSave={saveTask}
+            onDelete={deleteTask}
+          />
         ))}
       </ul>
-      {dayTasks.length + dayEvents.length === 0 && (
-        <p className="py-4 text-suave">Nada para este día.</p>
-      )}
-
-      <div className="mt-4">
-        {adding ? (
-          <TaskForm
-            key={selected}
-            date={selected}
-            onSave={addTask}
-            onCancel={() => setAdding(false)}
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="h-12 cursor-pointer font-bold text-acento"
-          >
-            Agregar tarea a este día
-          </button>
-        )}
-      </div>
-
       {!connected && (
         <div className="mt-6">
           <GoogleLogin

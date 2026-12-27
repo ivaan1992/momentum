@@ -15,9 +15,9 @@ type Bar = {
 };
 
 const ranges = [
-  { name: "7 días", bars: 7, daysPerBar: 1, barWidth: "w-6" },
-  { name: "30 días", bars: 30, daysPerBar: 1, barWidth: "w-2" },
-  { name: "13 semanas", bars: 13, daysPerBar: 7, barWidth: "w-4" },
+  { days: 7, barWidth: "w-6" },
+  { days: 30, barWidth: "w-2" },
+  { days: 90, barWidth: "w-0.5" },
 ];
 
 const categories = Object.keys(categoryNames) as Task["category"][];
@@ -69,33 +69,23 @@ function Statistics() {
   }
 
   const range = ranges[rangeIndex];
-  const firstDay = addDays(today, 1 - range.bars * range.daysPerBar);
+  const firstDay = addDays(today, 1 - range.days);
 
   const streak = getStreak(counts, today);
   const streakEnd = counts.has(toKey(today)) ? today : addDays(today, -1);
   const streakStart = toKey(addDays(streakEnd, 1 - streak));
 
-  const bars: Bar[] = Array.from({ length: range.bars }, (_, i) => {
-    const start = addDays(firstDay, i * range.daysPerBar);
-    let count = 0;
-    for (let d = 0; d < range.daysPerBar; d++) {
-      count += counts.get(toKey(addDays(start, d))) ?? 0;
-    }
-
-    const date = start.toLocaleDateString("es-MX", {
-      day: "numeric",
-      month: "long",
-    });
-    let name = range.daysPerBar === 7 ? `Semana del ${date}` : date;
-    if (i === range.bars - 1) {
-      name = range.daysPerBar === 7 ? "Últimos 7 días" : "Hoy";
-    }
+  const bars: Bar[] = Array.from({ length: range.days }, (_, i) => {
+    const date = addDays(firstDay, i);
+    const count = counts.get(toKey(date)) ?? 0;
+    const isToday = i === range.days - 1;
 
     return {
-      name,
+      name: isToday
+        ? "Hoy"
+        : date.toLocaleDateString("es-MX", { day: "numeric", month: "long" }),
       count,
-      inStreak:
-        range.daysPerBar === 1 && count > 0 && toKey(start) >= streakStart,
+      inStreak: count > 0 && toKey(date) >= streakStart,
     };
   });
 
@@ -122,7 +112,7 @@ function Statistics() {
       <div className="mt-3 flex gap-6 border-b border-linea">
         {ranges.map((item, i) => (
           <button
-            key={item.name}
+            key={item.days}
             type="button"
             aria-pressed={i === rangeIndex}
             onClick={() => {
@@ -135,7 +125,7 @@ function Statistics() {
                 : "border-transparent text-suave"
             }`}
           >
-            {item.name}
+            {item.days} días
           </button>
         ))}
       </div>
@@ -178,7 +168,7 @@ function Statistics() {
             }`}
           >
             <span
-              className={`rounded-t ${range.barWidth} ${bar.inStreak ? "bg-acento" : "bg-borde"}`}
+              className={`rounded-t ${range.barWidth} ${bar.inStreak ? "bg-acento" : "bg-tenue"}`}
               style={{
                 height: bar.count === 0 ? "2px" : `${(bar.count / max) * 90}%`,
               }}

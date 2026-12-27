@@ -1,148 +1,132 @@
-import { useEffect, useState } from "react";
-import { getMessage, send } from "../api";
-import TaskForm from "../components/task_form";
-import {
-  categoryNames,
-  formatWhen,
-  sortTasks,
-  toKey,
-  type Task,
-  type TaskData,
-} from "../tasks";
+import { useState } from "react";
+import type { User } from "../api";
+import AddTask from "../components/add-task";
+import Landscape from "../components/landscape";
+import TaskItem from "../components/task-item";
+import { categoryNames, toKey, type Task } from "../tasks";
+import { useTasks } from "../use-tasks";
 
-function Home() {
-  const [today] = useState(() => toKey(new Date()));
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [error, setError] = useState("");
+type Filter = Task["category"] | "all";
 
-  useEffect(() => {
-    async function loadTasks() {
-      try {
-        const response = await send("/tasks");
-        setTasks(await response.json());
-      } catch (error) {
-        setError(getMessage(error));
-      }
-    }
+const filters = Object.entries({ all: "Todas", ...categoryNames }) as [
+  Filter,
+  string,
+][];
 
-    loadTasks();
-  }, []);
+function Home({ user }: { user: User }) {
+  const [now] = useState(() => new Date());
+  const [filter, setFilter] = useState<Filter>("all");
+  const { tasks, loading, error, addTask, saveTask, deleteTask } = useTasks();
 
-  // Regresa true si se guardó, para que el formulario sepa si limpiarse
-  async function addTask(data: TaskData) {
-    try {
-      const response = await send("/tasks", "POST", data);
-      const newTask: Task = await response.json();
-      setTasks((current) => sortTasks([...current, newTask]));
-      setError("");
-      return true;
-    } catch (error) {
-      setError(getMessage(error));
-      return false;
-    }
+  const today = toKey(now);
+  const todayTasks = tasks.filter((task) => task.date === today);
+  const doneCount = todayTasks.filter((task) => task.done).length;
+
+  // La luna sube según lo que lleves hecho hoy, sin importar el filtro
+  let progress = 0;
+  let summary = "";
+  if (!loading) {
+    progress = todayTasks.length === 0 ? 1 : doneCount / todayTasks.length;
+    summary =
+      todayTasks.length === 0
+        ? "Nada para hoy"
+        : `${doneCount} de ${todayTasks.length} hechas`;
   }
 
-  // La usan marcar y editar
-  async function saveChanges(id: number, changes: Partial<Task>) {
-    try {
-      const response = await send(`/tasks/${id}`, "PATCH", changes);
-      const updated: Task = await response.json();
-      setTasks((current) =>
-        sortTasks(current.map((task) => (task.id === id ? updated : task))),
-      );
-      setError("");
-      return true;
-    } catch (error) {
-      setError(getMessage(error));
-      return false;
-    }
-  }
+  const visible = tasks.filter(
+    (task) => filter === "all" || task.category === filter,
+  );
+  const late = visible.filter((task) => task.date < today && !task.done);
+  const todayVisible = visible.filter((task) => task.date === today);
+  const upcoming = visible.filter((task) => task.date > today);
 
-  async function updateTask(id: number, data: TaskData) {
-    const saved = await saveChanges(id, data);
-    if (saved) setEditingId(null);
-    return saved;
-  }
-
-  async function deleteTask(id: number) {
-    try {
-      await send(`/tasks/${id}`, "DELETE");
-      setTasks((current) => current.filter((task) => task.id !== id));
-      setError("");
-    } catch (error) {
-      setError(getMessage(error));
-    }
+  function renderList(list: Task[], showDay: boolean) {
+    return (
+      <ul>
+        {list.map((task) => (
+          <TaskItem
+            key={task.id}
+            task={task}
+            showDay={showDay}
+            onSave={saveTask}
+            onDelete={deleteTask}
+          />
+        ))}
+      </ul>
+    );
   }
 
   return (
-    <div className="p-6">
-      <TaskForm date={today} onSave={addTask} />
-
-      {error && (
-        <p role="alert" className="pt-4 text-error">
-          {error}
+    <>
+      <Landscape progress={progress}>
+        <p className="first-letter:uppercase">
+          {now.toLocaleDateString("es-MX", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          })}
         </p>
-      )}
+        <h1 className="my-2 max-w-60 truncate text-5xl leading-[0.95] font-bold tracking-tight">
+          Hola,
+          <br />
+          {user.name.split(" ")[0]}
+        </h1>
+        <p>{summary}</p>
+      </Landscape>
 
-      <ul className="mt-6 border-t border-linea">
-        {tasks.map((task) => (
-          <li
-            key={task.id}
-            className="flex items-center border-b border-linea py-4"
+      <div
+        role="group"
+        aria-label="Filtrar por categoría"
+        className="flex gap-5 overflow-x-auto px-6 [scrollbar-width:none]"
+      >
+        {filters.map(([key, name]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setFilter(key)}
+            aria-pressed={key === filter}
+            className={`h-11 shrink-0 cursor-pointer border-b-3 ${
+              key === filter
+                ? "border-acento font-bold"
+                : "border-transparent text-suave"
+            }`}
           >
-            {editingId === task.id ? (
-              <TaskForm
-                date={task.date}
-                task={task}
-                onSave={(data) => updateTask(task.id, data)}
-                onCancel={() => setEditingId(null)}
-              />
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    saveChanges(task.id, {
-                      done: !task.done,
-                      doneOn: toKey(new Date()),
-                    })
-                  }
-                  className="min-w-0 flex-1 cursor-pointer text-left"
-                >
-                  <span
-                    className={`block text-lg font-medium wrap-anywhere ${
-                      task.done ? "text-suave line-through" : ""
-                    }`}
-                  >
-                    {task.title}
-                  </span>
-                  <span className="block text-sm text-suave">
-                    {formatWhen(task)} · {categoryNames[task.category]}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingId(task.id)}
-                  aria-label={`Editar ${task.title}`}
-                  className="cursor-pointer px-3 py-2 text-suave"
-                >
-                  Editar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteTask(task.id)}
-                  aria-label={`Borrar ${task.title}`}
-                  className="cursor-pointer py-2 pl-3 text-suave"
-                >
-                  Borrar
-                </button>
-              </>
-            )}
-          </li>
+            {name}
+          </button>
         ))}
-      </ul>
-    </div>
+      </div>
+
+      <div className="px-6 pb-6">
+        <AddTask
+          key={filter}
+          date={today}
+          category={filter === "all" ? undefined : filter}
+          onAdd={addTask}
+        />
+
+        {error && (
+          <p role="alert" className="pt-4 text-error">
+            {error}
+          </p>
+        )}
+
+        {renderList(todayVisible, false)}
+
+        {late.length > 0 && (
+          <>
+            <h2 className="mt-7 text-2xl font-bold">Atrasadas</h2>
+            {renderList(late, true)}
+          </>
+        )}
+
+        {upcoming.length > 0 && (
+          <>
+            <h2 className="mt-7 text-2xl font-bold">Próximas</h2>
+            {renderList(upcoming, true)}
+          </>
+        )}
+      </div>
+    </>
   );
 }
 

@@ -31,6 +31,14 @@ export const categoryColors = {
   personal: "bg-personal",
 };
 
+export const categoryText = {
+  work: "text-trabajo",
+  learning: "text-aprendizaje",
+  health: "text-salud",
+  home: "text-hogar",
+  personal: "text-personal",
+};
+
 // 2026-12-26
 export function toKey(date: Date) {
   return date.toLocaleDateString("en-CA");
@@ -47,15 +55,12 @@ export function sortTasks(tasks: Task[]) {
   );
 }
 
-// "Hoy, 17:30"
-export function formatWhen(task: Task) {
-  const day =
-    task.date === toKey(new Date())
-      ? "Hoy"
-      : new Date(`${task.date}T00:00`).toLocaleDateString("es-MX", {
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-        });
-  return task.time ? `${day}, ${task.time}` : day;
+// "Hoy" o "lun 28 de dic"
+export function formatDay(day: string) {
+  if (day === toKey(new Date())) return "Hoy";
+  return new Date(`${day}T00:00`).toLocaleDateString("es-MX", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 }

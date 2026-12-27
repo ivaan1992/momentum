@@ -5,14 +5,22 @@ type FieldProps = {
   type: "text" | "email" | "password";
   value: string;
   autoComplete: string;
+  hint?: string;
   onChange: (value: string) => void;
 };
 
-function Field({ label, type, value, autoComplete, onChange }: FieldProps) {
+function Field({
+  label,
+  type,
+  value,
+  autoComplete,
+  hint,
+  onChange,
+}: FieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
-    <div>
+    <div className="relative">
       <label className="font-medium">
         {label}
         <input
@@ -20,18 +28,22 @@ function Field({ label, type, value, autoComplete, onChange }: FieldProps) {
           value={value}
           autoComplete={autoComplete}
           onChange={(e) => onChange(e.target.value)}
-          className="mt-1.5 block h-14 w-full rounded-xl border-2 border-borde px-3.5 text-lg font-normal outline-none focus:border-acento"
+          className={`mt-1.5 block h-13.5 w-full rounded-xl border-2 border-borde bg-transparent pl-3.5 text-lg font-normal outline-none focus:border-acento ${
+            type === "password" ? "pr-22" : "pr-3.5"
+          }`}
         />
       </label>
       {type === "password" && (
         <button
           type="button"
           onClick={() => setVisible(!visible)}
-          className="cursor-pointer py-2 text-acento"
+          aria-label={visible ? "Ocultar contraseña" : "Ver contraseña"}
+          className="absolute top-7.5 right-0 h-13.5 cursor-pointer px-3.5 font-bold text-acento"
         >
-          {visible ? "Ocultar contraseña" : "Ver contraseña"}
+          {visible ? "Ocultar" : "Ver"}
         </button>
       )}
+      {hint && <p className="mt-1.5 text-sm text-suave">{hint}</p>}
     </div>
   );
 }
