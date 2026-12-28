@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	_ "time/tzdata" // las zonas horarias, por si el servidor no las trae
 
 	"golang.org/x/oauth2"
 )
@@ -104,7 +105,7 @@ func saveCalendar(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	go syncAllTasks(userID)
+	background(func() { syncAllTasks(userID) })
 	http.Redirect(w, r, "/calendar", http.StatusFound)
 }
 

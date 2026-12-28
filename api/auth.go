@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mattn/go-sqlite3"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -92,11 +91,22 @@ func login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	email := strings.ToLower(strings.TrimSpace(data.Email))
+	allowed, err := allowLogin(email)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if !allowed {
+		http.Error(w, "Demasiados intentos. Espera 15 minutos o recupera tu contraseña.", http.StatusTooManyRequests)
+		return
+	}
+
 	var userID int
 	var hash string
-	err := db.QueryRow(
+	err = db.QueryRow(
 		"SELECT id, password_hash FROM users WHERE email = ?",
-		strings.ToLower(strings.TrimSpace(data.Email)),
+		email,
 	).Scan(&userID, &hash)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		serverError(w, err)
@@ -105,6 +115,11 @@ func login(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(data.Password)) != nil {
 		http.Error(w, "Correo o contraseña incorrectos", http.StatusUnauthorized)
+		return
+	}
+
+	if err := clearAttempts(email); err != nil {
+		serverError(w, err)
 		return
 	}
 
@@ -215,8 +230,8 @@ func setSessionCookie(w http.ResponseWriter, token string, maxAge int) {
 		Path:     "/",
 		MaxAge:   maxAge,
 		HttpOnly: true,
+		Secure:   isOnline(), // en internet, solo viaja por https
 		SameSite: http.SameSiteLaxMode,
-		// Al subirla a internet con https, agrega: Secure: true
 	})
 }
 
@@ -233,8 +248,5 @@ func hashToken(token string) string {
 
 // isUniqueError dice si la base rechazó un dato por estar repetido
 func isUniqueError(err error) bool {
-	var dbError sqlite3.Error
-	return errors.As(err, &dbError) &&
-		(dbError.ExtendedCode == sqlite3.ErrConstraintUnique ||
-			dbError.ExtendedCode == sqlite3.ErrConstraintPrimaryKey)
+	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
 }

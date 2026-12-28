@@ -12,7 +12,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/joho/godotenv"
 	"golang.org/x/oauth2"
 )
 
@@ -32,15 +31,10 @@ type GoogleUser struct {
 }
 
 func setupGoogle() {
-	// Lee ../.env. Si no existe, usa las variables que ya tenga el sistema.
-	if err := godotenv.Load("../.env"); err != nil {
-		log.Println("No se leyó ../.env:", err)
-	}
-
 	googleConfig = &oauth2.Config{
 		ClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
-		RedirectURL:  "http://localhost:5173/api/auth/google/callback",
+		RedirectURL:  appURL + "/api/auth/google/callback",
 		Scopes:       []string{"openid", "email", "profile"},
 		Endpoint: oauth2.Endpoint{
 			AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
@@ -223,6 +217,7 @@ func setStateCookie(w http.ResponseWriter, value string, maxAge int) {
 		Path:     "/",
 		MaxAge:   maxAge,
 		HttpOnly: true,
+		Secure:   isOnline(),
 		SameSite: http.SameSiteLaxMode,
 	})
 }

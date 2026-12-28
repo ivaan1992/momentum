@@ -114,8 +114,7 @@ func createTaskCalendar(client *http.Client, userID int) (string, error) {
 	return calendar.ID, err
 }
 
-// syncTask copia una tarea a Google Calendar. Se llama con "go", así la
-// página no espera a Google. Si falla, la tarea sigue guardada en Momentum.
+// syncTask copia una tarea a Google Calendar. Si falla, la tarea sigue guardada en Momentum.
 func syncTask(userID, taskID int) {
 	syncTasks(userID, []int{taskID})
 }

@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	appURL        = "http://localhost:5173"
 	resetDuration = 30 * time.Minute
 	resetWait     = time.Minute // para no llenarle el correo a nadie
 )
@@ -31,9 +30,8 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Va aparte y siempre se responde lo mismo. Así nadie puede usar esta
-	// pantalla para averiguar qué correos tienen cuenta.
-	go sendReset(strings.ToLower(strings.TrimSpace(data.Email)))
+	// Siempre se responde lo mismo, tenga cuenta o no
+	background(func() { sendReset(strings.ToLower(strings.TrimSpace(data.Email))) })
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -150,6 +148,9 @@ func sendEmail(to, subject, body string) error {
 	user := os.Getenv("SMTP_USER")
 	password := strings.ReplaceAll(os.Getenv("SMTP_PASSWORD"), " ", "")
 	if user == "" || password == "" {
+		if isOnline() {
+			return errors.New("falta SMTP_USER o SMTP_PASSWORD")
+		}
 		log.Printf("Falta SMTP_USER o SMTP_PASSWORD. El correo para %s diría:\n\n%s", to, body)
 		return nil
 	}
@@ -157,6 +158,10 @@ func sendEmail(to, subject, body string) error {
 	server := os.Getenv("SMTP_SERVER")
 	if server == "" {
 		server = "smtp.gmail.com:587"
+	}
+	from := os.Getenv("SMTP_FROM")
+	if from == "" {
+		from = user
 	}
 	host, _, err := net.SplitHostPort(server)
 	if err != nil {
@@ -166,7 +171,7 @@ func sendEmail(to, subject, body string) error {
 	message := fmt.Sprintf(
 		"From: Momentum <%s>\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\n"+
 			"Content-Type: text/plain; charset=utf-8\r\n\r\n%s",
-		user, to, mime.QEncoding.Encode("utf-8", subject), strings.ReplaceAll(body, "\n", "\r\n"),
+		from, to, mime.QEncoding.Encode("utf-8", subject), strings.ReplaceAll(body, "\n", "\r\n"),
 	)
-	return smtp.SendMail(server, smtp.PlainAuth("", user, password, host), user, []string{to}, []byte(message))
+	return smtp.SendMail(server, smtp.PlainAuth("", user, password, host), from, []string{to}, []byte(message))
 }

@@ -14,8 +14,10 @@ export async function send(path: string, method = "GET", body?: object) {
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  if (!response.ok) {
-    const message = (await response.text()).trim();
+  // Si contesta una página en vez de la API, no se enseña su código
+  const isPage = response.headers.get("Content-Type")?.includes("text/html");
+  if (!response.ok || isPage) {
+    const message = isPage ? "" : (await response.text()).trim();
     throw new Error(message || "No se pudo conectar con el servidor.");
   }
   return response;

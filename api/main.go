@@ -98,7 +98,7 @@ func createTask(w http.ResponseWriter, r *http.Request, userID int) {
 		return
 	}
 
-	go syncTask(userID, task.ID)
+	background(func() { syncTask(userID, task.ID) })
 	sendJSON(w, http.StatusCreated, task)
 }
 
@@ -168,7 +168,7 @@ func updateTask(w http.ResponseWriter, r *http.Request, userID int) {
 		return
 	}
 
-	go syncTask(userID, task.ID)
+	background(func() { syncTask(userID, task.ID) })
 	sendJSON(w, http.StatusOK, task)
 }
 
@@ -217,11 +217,12 @@ func deleteTask(w http.ResponseWriter, r *http.Request, userID int) {
 		return
 	}
 
-	go syncTask(userID, id)
+	background(func() { syncTask(userID, id) })
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func main() {
+	loadConfig()
 	setupGoogle()
 	connectDB()
 
@@ -244,6 +245,6 @@ func main() {
 	mux.HandleFunc("PATCH /tasks/{id}", requireUser(updateTask))
 	mux.HandleFunc("DELETE /tasks/{id}", requireUser(deleteTask))
 
-	log.Println("API en http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	log.Println("Momentum en el puerto " + port)
+	log.Fatal(newServer(mux).ListenAndServe())
 }

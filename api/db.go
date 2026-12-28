@@ -3,17 +3,38 @@ package main
 import (
 	"database/sql"
 	"log"
+	"os"
 
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/tursodatabase/libsql-client-go/libsql"
 )
 
 var db *sql.DB
 
+// openDB usa Turso si hay TURSO_DATABASE_URL. Si no, el archivo momentum.db.
+func openDB() (*sql.DB, error) {
+	url := os.Getenv("TURSO_DATABASE_URL")
+	if url == "" {
+		if isOnline() {
+			log.Fatal("Falta TURSO_DATABASE_URL")
+		}
+		return sql.Open("sqlite3", "file:momentum.db?_foreign_keys=on")
+	}
+
+	connector, err := libsql.NewConnector(url, libsql.WithAuthToken(os.Getenv("TURSO_AUTH_TOKEN")))
+	if err != nil {
+		return nil, err
+	}
+	turso := sql.OpenDB(connector)
+	turso.SetMaxIdleConns(0) // Turso cierra las conexiones que no se usan
+	return turso, nil
+}
+
 func connectDB() {
 	var err error
-	db, err = sql.Open("sqlite3", "file:momentum.db?_foreign_keys=on")
+	db, err = openDB()
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal("No se pudo abrir la base de datos: ", err)
 	}
 
 	_, err = db.Exec(`
@@ -28,6 +49,11 @@ func connectDB() {
 			token_hash TEXT PRIMARY KEY,
 			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			expires_at INTEGER NOT NULL
+		);
+
+		CREATE TABLE IF NOT EXISTS login_attempts (
+			email TEXT NOT NULL,
+			created_at INTEGER NOT NULL
 		);
 
 		CREATE TABLE IF NOT EXISTS password_resets (
