@@ -18,10 +18,14 @@ import (
 
 const sessionDuration = 30 * 24 * time.Hour
 
+var errNoSession = errors.New("no hay sesión")
+
 type User struct {
-	ID    int    `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	Email       string `json:"email"`
+	HasGoogle   bool   `json:"hasGoogle"`
+	HasCalendar bool   `json:"hasCalendar"`
 }
 
 type Credentials struct {
@@ -65,8 +69,7 @@ func register(w http.ResponseWriter, r *http.Request) {
 		user.Name, user.Email, string(hash),
 	).Scan(&user.ID)
 
-	var dbError sqlite3.Error
-	if errors.As(err, &dbError) && dbError.ExtendedCode == sqlite3.ErrConstraintUnique {
+	if isUniqueError(err) {
 		http.Error(w, "Ese correo ya tiene una cuenta", http.StatusConflict)
 		return
 	}
@@ -89,12 +92,12 @@ func login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var user User
+	var userID int
 	var hash string
 	err := db.QueryRow(
-		"SELECT id, name, email, password_hash FROM users WHERE email = ?",
+		"SELECT id, password_hash FROM users WHERE email = ?",
 		strings.ToLower(strings.TrimSpace(data.Email)),
-	).Scan(&user.ID, &user.Name, &user.Email, &hash)
+	).Scan(&userID, &hash)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		serverError(w, err)
 		return
@@ -105,6 +108,11 @@ func login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user, err := findUser(userID)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
 	if err := startSession(w, user.ID); err != nil {
 		serverError(w, err)
 		return
@@ -124,9 +132,7 @@ func logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func getMe(w http.ResponseWriter, r *http.Request, userID int) {
-	var user User
-	err := db.QueryRow("SELECT id, name, email FROM users WHERE id = ?", userID).
-		Scan(&user.ID, &user.Name, &user.Email)
+	user, err := findUser(userID)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -134,21 +140,26 @@ func getMe(w http.ResponseWriter, r *http.Request, userID int) {
 	sendJSON(w, http.StatusOK, user)
 }
 
+func findUser(userID int) (User, error) {
+	var user User
+	err := db.QueryRow(`
+		SELECT id, name, email,
+			EXISTS (SELECT 1 FROM google_accounts WHERE user_id = users.id),
+			EXISTS (
+				SELECT 1 FROM google_calendars
+				JOIN google_task_calendars USING (user_id)
+				WHERE user_id = users.id
+			)
+		FROM users WHERE id = ?`, userID,
+	).Scan(&user.ID, &user.Name, &user.Email, &user.HasGoogle, &user.HasCalendar)
+	return user, err
+}
+
 // requireUser solo deja pasar a quien tenga una sesión válida
 func requireUser(next func(http.ResponseWriter, *http.Request, int)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		cookie, err := r.Cookie("session")
-		if err != nil {
-			http.Error(w, "Inicia sesión", http.StatusUnauthorized)
-			return
-		}
-
-		var userID int
-		err = db.QueryRow(
-			"SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?",
-			hashToken(cookie.Value), time.Now().Unix(),
-		).Scan(&userID)
-		if errors.Is(err, sql.ErrNoRows) {
+		userID, err := currentUserID(r)
+		if errors.Is(err, errNoSession) {
 			http.Error(w, "Inicia sesión", http.StatusUnauthorized)
 			return
 		}
@@ -161,14 +172,31 @@ func requireUser(next func(http.ResponseWriter, *http.Request, int)) http.Handle
 	}
 }
 
+// currentUserID dice de quién es la sesión de esta petición
+func currentUserID(r *http.Request) (int, error) {
+	cookie, err := r.Cookie("session")
+	if err != nil {
+		return 0, errNoSession
+	}
+
+	var userID int
+	err = db.QueryRow(
+		"SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?",
+		hashToken(cookie.Value), time.Now().Unix(),
+	).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, errNoSession
+	}
+	return userID, err
+}
+
 func startSession(w http.ResponseWriter, userID int) error {
-	bytes := make([]byte, 32)
-	if _, err := rand.Read(bytes); err != nil {
+	token, err := randomToken()
+	if err != nil {
 		return err
 	}
-	token := hex.EncodeToString(bytes)
 
-	_, err := db.Exec(
+	_, err = db.Exec(
 		"INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
 		hashToken(token), userID, time.Now().Add(sessionDuration).Unix(),
 	)
@@ -192,7 +220,21 @@ func setSessionCookie(w http.ResponseWriter, token string, maxAge int) {
 	})
 }
 
+func randomToken() (string, error) {
+	bytes := make([]byte, 32)
+	_, err := rand.Read(bytes)
+	return hex.EncodeToString(bytes), err
+}
+
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
+}
+
+// isUniqueError dice si la base rechazó un dato por estar repetido
+func isUniqueError(err error) bool {
+	var dbError sqlite3.Error
+	return errors.As(err, &dbError) &&
+		(dbError.ExtendedCode == sqlite3.ErrConstraintUnique ||
+			dbError.ExtendedCode == sqlite3.ErrConstraintPrimaryKey)
 }
