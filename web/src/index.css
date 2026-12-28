@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --fondo: #F7F5FC;
+  --tinta: #1F1738;
+  --suave: #655D7E;
+  --linea: #DDD7EC;
+  --borde: #8A82A3;
+  --tenue: #C3B8E6;
+  --acento: #5A35D1;
+  --sobre-acento: #FFFFFF;
+  --error: #B3261E;
+
+  --trabajo: #C76A12;
+  --aprendizaje: #6B45E0;
+  --salud: #B3205F;
+  --hogar: #1F9C80;
+  --personal: #2A78D0;
+
+  /* Paisaje: de día sale el sol */
+  --cielo: #CDC3FB;
+  --astro: #FFB45C;
+  --montes: #A797EE;
+  --bosque: #7259CB;
+  --estrellas: transparent;
+}
+
+[data-tema="oscuro"] {
+  color-scheme: dark;
+  --fondo: #14111F;
+  --tinta: #F2EFFA;
+  --suave: #A9A1C2;
+  --linea: #2E2842;
+  --borde: #746B91;
+  --tenue: #4A3F70;
+  --acento: #A58BFA;
+  --sobre-acento: #14111F;
+  --error: #FF9A8F;
+
+  --trabajo: #D9822B;
+  --aprendizaje: #8E6BF2;
+  --salud: #E8709F;
+  --hogar: #14805C;
+  --personal: #4C9BE8;
+
+  /* Paisaje: de noche sale la luna */
+  --cielo: #2B2158;
+  --astro: #F3C3E4;
+  --montes: #46378A;
+  --bosque: #1E1740;
+  --estrellas: #D9CFFA;
+}
+
+@theme inline {
+  --color-fondo: var(--fondo);
+  --color-tinta: var(--tinta);
+  --color-suave: var(--suave);
+  --color-linea: var(--linea);
+  --color-borde: var(--borde);
+  --color-tenue: var(--tenue);
+  --color-acento: var(--acento);
+  --color-sobre-acento: var(--sobre-acento);
+  --color-error: var(--error);
+  --color-trabajo: var(--trabajo);
+  --color-aprendizaje: var(--aprendizaje);
+  --color-salud: var(--salud);
+  --color-hogar: var(--hogar);
+  --color-personal: var(--personal);
+  --color-cielo: var(--cielo);
+  --color-astro: var(--astro);
+  --color-montes: var(--montes);
+  --color-bosque: var(--bosque);
+  --color-estrellas: var(--estrellas);
+}
+
+body {
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: Gabarito, system-ui, sans-serif;
+}
